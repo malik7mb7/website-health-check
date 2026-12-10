@@ -1,0 +1,49 @@
+{
+    "name": "malik7mb7/website-health-check",
+    "description": "Uptime, SSL, DNS, SPF, DKIM, DMARC and broken link checks for small sites, in PHP for shared hosting with cron.",
+    "type": "project",
+    "license": "MIT",
+    "keywords": [
+        "uptime",
+        "monitoring",
+        "ssl",
+        "dns",
+        "spf",
+        "dkim",
+        "dmarc",
+        "broken-links",
+        "shared-hosting",
+        "cron",
+        "sqlite",
+        "php"
+    ],
+    "homepage": "https://github.com/malik7mb7/website-health-check#readme",
+    "authors": [
+        {
+            "name": "malik7mb7",
+            "homepage": "https://malik7mb7.com/en/"
+        }
+    ],
+    "require": {
+        "php": ">=8.1",
+        "ext-curl": "*",
+        "ext-dom": "*",
+        "ext-libxml": "*",
+        "ext-openssl": "*",
+        "ext-pdo_sqlite": "*"
+    },
+    "suggest": {
+        "ext-intl": "For Arabic and other international domain names"
+    },
+    "autoload": {
+        "psr-4": {
+            "HealthCheck\\": "src/"
+        }
+    },
+    "bin": [
+        "bin/healthcheck"
+    ],
+    "scripts": {
+        "test": "php tests/run.php"
+    }
+}

@@ -1,0 +1,23 @@
+#!/usr/bin/env php
+<?php
+
+declare(strict_types=1);
+
+// Never run from a web request: a visitor must not be able to start checks.
+// REQUEST_METHOD is used because some hosts run cron with the CGI binary of PHP.
+if (isset($_SERVER['REQUEST_METHOD'])) {
+    http_response_code(404);
+    exit;
+}
+
+require dirname(__DIR__) . '/src/bootstrap.php';
+
+set_time_limit(0);
+
+// The CGI binary passes no arguments unless it is told to.
+if (PHP_SAPI !== 'cli' && empty($_SERVER['argv'])) {
+    echo "No arguments received. Use the PHP command line binary, or: php-cgi -q -d register_argc_argv=1 bin/healthcheck run\n";
+    exit(2);
+}
+
+exit((new HealthCheck\Cli(dirname(__DIR__)))->main(array_values(array_slice($_SERVER['argv'] ?? [], 1))));

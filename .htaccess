@@ -1,0 +1,17 @@
+# Apache and LiteSpeed. Folders that hold code and data have their own .htaccess.
+# There is deliberately no "allow" rule in public/, so a password you set there is enforced.
+Options -Indexes
+
+<FilesMatch "^(\.|config)|~$|\.(json|lock|sqlite|sqlite-journal|md|bak|old|save|swp)$">
+  <IfModule mod_authz_core.c>
+    Require all denied
+  </IfModule>
+  <IfModule !mod_authz_core.c>
+    Order allow,deny
+    Deny from all
+  </IfModule>
+</FilesMatch>
+
+<IfModule mod_alias.c>
+  RedirectMatch 404 /\.git(/|$)
+</IfModule>
