@@ -34,6 +34,8 @@ The DKIM failure is real, because example.com publishes revoked keys, and it mak
 
 PHP 8.1 itself no longer receives security fixes. Use a version that is [still supported](https://www.php.net/supported-versions.php), preferably 8.3 or newer.
 
+The tests pass in CI on Ubuntu and Windows with PHP 8.1 to 8.5. macOS is not tested.
+
 ## Quick start
 
 ```bash
@@ -100,7 +102,7 @@ php bin/healthcheck <command> [options]
 | `check <url or domain>` | Checks one site now. Nothing is stored or sent. |
 | `run` | Checks every site in `config.php`, stores the results and sends alerts. |
 | `test-email` | Sends a test message to the alert address. |
-| `--help`, `--version` | Prints help or the version. |
+| `--help`, `--version` | Prints help or the version, also after a command. |
 
 | Option | For | What it does |
 |---|---|---|
@@ -120,7 +122,7 @@ Exit codes:
 | Command | 0 | 1 | 2 |
 |---|---|---|---|
 | `check` | no check failed | a check failed | usage error |
-| `run` | the run finished, **whatever the sites' status** | an alert email could not be sent, or an unexpected error stopped the run | usage or configuration error |
+| `run` | the run finished, **whatever the sites' status** | an alert email could not be sent, the lock file cannot be written, or an unexpected error stopped the run | usage or configuration error |
 | `test-email` | the message was handed to PHP's `mail()` | it was not | usage or configuration error |
 
 ## What is checked
@@ -129,7 +131,7 @@ Each result is `OK`, `WARN`, `FAIL` or `UNKNOWN`. `UNKNOWN` means the check coul
 
 | Check | OK | WARN | FAIL |
 |---|---|---|---|
-| `http` | The page answers with a status below 300, after up to 5 redirects. | It answers more slowly than `slow_ms`, or a redirect ends on another host (other than with or without `www.`) or moves from `https` to `http`. | No answer, a status of 300 or higher after redirects, too many redirects, a blocked address, or `expect_text` is missing. |
+| `http` | The page answers with a status below 300, after up to 5 redirects. | It answers more slowly than `slow_ms`, or a redirect ends on another host (other than with or without `www.`) or moves from `https` to `http`. | No answer, a status of 300 or higher after redirects, a host without an address, too many redirects, a blocked address, or `expect_text` is missing. |
 | `dns` | The host has A or AAAA records. | One of the addresses is private or reserved. | The host has no A or AAAA record. |
 | `ssl` | The certificate is trusted and matches the host. | It has fewer than `ssl_warn_days` days left. | A private or reserved address, no TLS connection, an expired certificate, or one that fails verification. |
 | `spf` | One valid record, such as one ending in `~all` or `-all`. | It uses `ptr`, ends in `?all`, or has neither `all` nor `redirect`. | No record, several records, `+all` (also in an included record), an `ip4` or `ip6` range of `/0` that lets mail pass, an invalid term or address, more than 10 DNS lookups, a loop, or an `include` or `redirect` to a domain without exactly one record. |
@@ -139,7 +141,7 @@ Each result is `OK`, `WARN`, `FAIL` or `UNKNOWN`. `UNKNOWN` means the check coul
 
 Details:
 
-- **http.** The expected text is searched in the first 1 MB of the page. A redirect to another host is a warning because an expired or hijacked domain often redirects to a parking page. If your site really moved, put the new URL in `config.php`.
+- **http.** If the DNS lookup fails on your server, the result is `UNKNOWN` and no down sample is stored. The expected text is searched in the first 1 MB of the page. A redirect to another host is a warning because an expired or hijacked domain often redirects to a parking page. If your site really moved, put the new URL in `config.php`.
 - **dns.** The result also lists the name servers and mail servers. They are information only: a missing MX record does not change the status.
 - **ssl.** Runs only for `https` URLs, on the host in your URL. If the name does not resolve, the result is `UNKNOWN`.
 - **spf, dkim, dmarc.** The domain is the host without `www.`, unless you set `email_domain`. DKIM is checked only for the selectors you list.
@@ -151,7 +153,7 @@ Details:
 - It reads up to `max_pages` (5) pages on the same host, starting at your URL.
 - It tests up to `max_links` (50) links, images, stylesheets, icons, scripts and frames found on them, including ones on other sites.
 - It waits `link_delay_ms` (300 ms) before each request, and stops starting new ones after `link_budget_seconds` (120).
-- It sends `HEAD` first and confirms an error status with `GET`.
+- It sends `HEAD` first and confirms an error status, or no answer at all, with `GET`.
 - Answers of 401, 403, 429 and 999, private addresses, and redirects to non-web addresses such as `mailto:` are counted as "not checked", not as broken.
 - Under cron it runs once every 24 hours (`links_every_hours`).
 - It identifies itself as `website-health-check/<version>` with a link to this repository. Set `user_agent` to change that.
@@ -241,10 +243,10 @@ Mail is sent with PHP's `mail()` function. Acceptance by `mail()` does not prove
 
 - **Up** or **Down**, from the latest `http` check,
 - uptime for 24 hours, 7 days and 30 days, as the share of runs that found the page up (`OK` or `WARN`),
-- the latest response time and one bar per day for 30 days,
+- the latest response time and one bar per day for 30 days (each bar also carries its date and uptime as text for screen readers),
 - the status of every check, and the time of the last run.
 
-It reads nothing from the request and opens no network connection. It appears with data after the first `run`.
+It reads nothing from the request and opens no network connection. It appears with data after the first `run`. It does not reload itself; reload it to see newer results.
 
 ### When the folder is outside `public_html`
 

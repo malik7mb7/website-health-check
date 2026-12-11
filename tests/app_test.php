@@ -402,3 +402,51 @@ test('htaccess: copies of the config are denied too', function (): void {
     }
     same(0, preg_match("#{$m[1]}#", 'index.php'));
 });
+
+test('runner: a failed DNS lookup on this server stores no down sample and sends no mail', function (): void {
+    $config = config(['alerts' => ['to' => 'owner@shop.example', 'confirm_after' => 1]]);
+    $dns = new FakeResolver(['A shop.example' => null, 'AAAA shop.example' => null]);
+    $mailer = new FakeMailer();
+    $store = Store::open(':memory:');
+    $runner = new Runner($config, monitor($dns, new FakeTransport()), $store, $mailer);
+    $start = time();
+    $runner->run(now: $start);
+    $runner->run(now: $start + 300);
+    same(null, $store->uptime('Shop', $start - 1), 'no sample');
+    same([], array_filter($mailer->sent, static fn (array $m): bool => str_contains($m['subject'], 'http')));
+});
+
+test('status page: no automatic reload, and each day of the bars can be read as text', function (): void {
+    [$runner, , , $store, $config] = world();
+    $now = time();
+    $runner->run(now: $now);
+    $html = StatusPage::render($config, $store, $now);
+    lacks('http-equiv="refresh"', $html);
+    has('<span class="sr">' . gmdate('Y-m-d', $now) . ': 100%</span>', $html);
+    has('<span class="sr">' . gmdate('Y-m-d', $now - 86400) . ': no data</span>', $html);
+});
+
+test('cli: --version works after a command, and test-email refuses extra arguments', function (): void {
+    foreach ([['check', 'shop.example', '--version'], ['run', '--version'], ['--version']] as $arguments) {
+        same([0, "0.1.0\n"], array_slice(cli($arguments), 0, 2), implode(' ', $arguments));
+    }
+    $package = json_decode((string) file_get_contents(__DIR__ . '/../package.json'), true, flags: JSON_THROW_ON_ERROR);
+    same($package['version'], HealthCheck\VERSION, 'VERSION matches package.json');
+    $dir = tempDir();
+    file_put_contents("$dir/config.php", "<?php return ['sites' => ['shop.example'], 'alerts' => ['to' => 'o@shop.example']];");
+    $mailer = new FakeMailer();
+    [$code, , $err] = cli(['test-email', 'extra'], mailer: $mailer, directory: $dir);
+    same(2, $code);
+    has('unexpected argument: extra', $err);
+    same([], $mailer->sent);
+});
+
+test('cli: a lock file that cannot be written is named, not taken for another run', function (): void {
+    $dir = tempDir();
+    file_put_contents("$dir/config.php", "<?php return ['sites' => ['shop.example']];");
+    mkdir("$dir/data/health.sqlite.lock", 0777, true);
+    [$code, , $err] = cli(['run'], directory: $dir);
+    same(1, $code);
+    has('Cannot write the lock file', $err);
+    lacks('Another run', $err);
+});

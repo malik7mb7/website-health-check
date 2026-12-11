@@ -208,3 +208,25 @@ test('http: a redirect to another host or to plain HTTP is a warning', function 
     // The expected text is still required, and its absence is the bigger problem.
     same(Result::FAIL, http(['https://shop.example/' => [302, '', 'https://parking.example/'], 'https://parking.example/' => [200, 'For sale']], 'Welcome')->status);
 });
+
+test('http: a DNS lookup that fails on this server is unknown; a name without an address fails', function (): void {
+    $check = static fn (?array $answer): Result => (new HttpCheck(
+        fetcher(new FakeTransport(), new FakeResolver(['A shop.example' => $answer, 'AAAA shop.example' => $answer])),
+        1000
+    ))->run(url('https://shop.example/'));
+    $failed = $check(null);
+    same(Result::UNKNOWN, $failed->status);
+    has('DNS lookup for shop.example failed', $failed->message);
+    same(Result::FAIL, $check([])->status);
+});
+
+test('links: a HEAD request without any answer is tried again with GET', function (): void {
+    $transport = null;
+    $result = links([
+        'https://shop.example/' => [200, '<img src="/a.jpg">'],
+        'HEAD https://shop.example/a.jpg' => new Response(0, 'https://shop.example/a.jpg', error: 'Empty reply from server', errorKind: 'network'),
+        'GET https://shop.example/a.jpg' => [200],
+    ], transport: $transport);
+    same(Result::OK, $result->status);
+    ok(in_array('GET https://shop.example/a.jpg', $transport->requests, true), 'no GET');
+});

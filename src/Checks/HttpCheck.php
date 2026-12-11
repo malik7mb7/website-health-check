@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace HealthCheck\Checks;
 
+use HealthCheck\Net\Blocked;
 use HealthCheck\Net\Fetcher;
 use HealthCheck\Net\Url;
 use HealthCheck\Result;
@@ -21,7 +22,10 @@ final class HttpCheck
         $response = $this->fetcher->fetch($url);
         $data = ['status' => $response->status, 'ms' => $response->ms];
         if ($response->error !== null) {
-            return new Result('http', Result::FAIL, Text::clean($response->error), $data);
+            // A lookup that failed on this server says nothing about the site: no down sample, no alert.
+            $status = $response->errorKind === Blocked::LOOKUP ? Result::UNKNOWN : Result::FAIL;
+
+            return new Result('http', $status, Text::clean($response->error), $data);
         }
         $message = "HTTP {$response->status} in {$response->ms} ms";
         if ($response->url !== (string) $url) {

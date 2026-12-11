@@ -38,7 +38,6 @@ final class StatusPage
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<meta http-equiv="refresh" content="300">
 <title>$title</title>
 <style>
 :root{color-scheme:light dark}
@@ -48,7 +47,8 @@ h2{font-size:1.1rem;display:flex;justify-content:space-between;gap:1rem;flex-wra
 .badge{border-radius:1rem;padding:0 .6rem;font-size:.85rem;color:#fff;white-space:nowrap}
 .ok{background:#1a7f37}.warn{background:#8a5d00}.fail{background:#c62828}.unknown,.none{background:#767676}
 .days{display:flex;gap:2px;height:1.75rem}
-.days span{flex:1;border-radius:2px}
+.days>span{flex:1;border-radius:2px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 ul{list-style:none;padding:0}
 li{margin:.3rem 0;overflow-wrap:anywhere}
 .notice{border:1px solid #8a5d00;border-radius:.5rem;padding:.5rem 1rem}
@@ -83,12 +83,14 @@ HTML;
         $html .= '<p><small>' . implode(' · ', $uptime) . '</small></p>';
 
         $byDay = $store->days($site->name, $now - self::DAYS * 86400);
-        $html .= '<div class="days" role="img" aria-label="Uptime per day, last ' . self::DAYS . ' days">';
+        // Colour alone does not tell a screen reader anything: every day also carries its text.
+        $html .= '<div class="days"><span class="sr">Uptime per day, last ' . self::DAYS . ' days:</span>';
         for ($i = self::DAYS - 1; $i >= 0; $i--) {
             $day = gmdate('Y-m-d', $now - $i * 86400);
             $share = $byDay[$day] ?? null;
             $class = $share === null ? 'none' : ($share >= 99.9 ? 'ok' : ($share >= 95 ? 'warn' : 'fail'));
-            $html .= '<span class="' . $class . '" title="' . $day . ': ' . ($share === null ? 'no data' : self::percent($share)) . '"></span>';
+            $text = $day . ': ' . ($share === null ? 'no data' : self::percent($share));
+            $html .= '<span class="' . $class . '" title="' . $text . '"><span class="sr">' . $text . '</span></span>';
         }
         $html .= '</div><ul>';
 

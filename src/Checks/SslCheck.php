@@ -27,7 +27,7 @@ final class SslCheck
             $ips = $this->guard->addresses($url->host);
         } catch (Blocked $e) {
             // A name that does not resolve is the HTTP check's news; it says nothing about the certificate.
-            $status = $e->reason === Blocked::DNS ? Result::UNKNOWN : Result::FAIL;
+            $status = $e->reason === Blocked::DNS || $e->reason === Blocked::LOOKUP ? Result::UNKNOWN : Result::FAIL;
 
             return new Result('ssl', $status, Text::clean($e->getMessage()));
         }

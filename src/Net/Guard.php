@@ -41,10 +41,9 @@ final class Guard
             $v6 = $this->resolver->lookup($host, 'AAAA');
             $ips = array_merge($v4 ?? [], $v6 ?? []);
             if ($ips === []) {
-                throw new Blocked(
-                    $v4 === null || $v6 === null ? "DNS lookup for $host failed" : "$host has no A or AAAA record",
-                    Blocked::DNS
-                );
+                throw $v4 === null || $v6 === null
+                    ? new Blocked("DNS lookup for $host failed", Blocked::LOOKUP)
+                    : new Blocked("$host has no A or AAAA record", Blocked::DNS);
             }
         }
         foreach ($ips as $ip) {

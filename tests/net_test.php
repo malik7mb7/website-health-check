@@ -90,7 +90,7 @@ test('guard: a host without an address is a DNS problem', function (): void {
             $guard->addresses('gone.example');
             throw new Exception('not blocked');
         } catch (Blocked $e) {
-            same(Blocked::DNS, $e->reason);
+            same($answer === null ? Blocked::LOOKUP : Blocked::DNS, $e->reason);
             has($answer === null ? 'failed' : 'no A or AAAA', $e->getMessage());
         }
     }

@@ -15,7 +15,7 @@ final class Response
         public readonly int $ms = 0,
         /** Set when there is no usable HTTP answer: why. */
         public readonly ?string $error = null,
-        /** "dns", "unsafe", "network" or "redirects" */
+        /** "dns", "lookup", "unsafe", "network" or "redirects" */
         public readonly ?string $errorKind = null,
     ) {
     }

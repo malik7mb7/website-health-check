@@ -88,8 +88,8 @@ final class LinkCheck
             $response = $responses[$key] ?? null;
             if ($response === null) {
                 $response = $this->request($target, 'HEAD', $start);
-                // Many servers answer HEAD wrongly: confirm a failure with GET.
-                if ($response->status >= 400) {
+                // Many servers answer HEAD wrongly or not at all: confirm a failure with GET.
+                if ($response->status >= 400 || $response->errorKind === 'network') {
                     $response = $this->request($target, 'GET', $start);
                 }
             }

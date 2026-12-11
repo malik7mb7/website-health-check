@@ -23,11 +23,12 @@ Usage: php bin/healthcheck <command> [options]
       --verbose             print every result (a plain run prints nothing)
 
   test-email              send a test message to the alert address
-  --help, --version
+  --help, --version       also after a command
 
 Exit codes: 0 success, 2 usage or configuration error, and 1 when:
   check       a check failed
-  run         an alert email could not be sent (failing sites are reported by email, not here)
+  run         an alert email could not be sent, or the lock file cannot be written
+              (failing sites are reported by email, not here)
   test-email  the message was not sent
 
 TEXT;
@@ -66,7 +67,7 @@ TEXT;
 
             return $command === null ? 2 : 0;
         }
-        if ($command === '--version') {
+        if ($command === '--version' || in_array('--version', $arguments, true)) {
             ($this->out)(VERSION . "\n");
 
             return 0;
@@ -132,8 +133,14 @@ TEXT;
         $store = Store::open($config->database);
 
         // A slow run must not overlap the next one.
-        $lock = $config->database === ':memory:' ? null : fopen($config->database . '.lock', 'c');
-        if ($lock === false || ($lock !== null && !flock($lock, LOCK_EX | LOCK_NB))) {
+        $lockFile = $config->database . '.lock';
+        $lock = $config->database === ':memory:' ? null : @fopen($lockFile, 'c');
+        if ($lock === false) {
+            ($this->err)("Cannot write the lock file $lockFile. Check that its folder exists and is writable.\n");
+
+            return 1;
+        }
+        if ($lock !== null && !flock($lock, LOCK_EX | LOCK_NB)) {
             ($this->err)("Another run is still working; this one does nothing.\n");
 
             return 0;
@@ -153,7 +160,10 @@ TEXT;
     /** @param list<string> $arguments */
     private function testEmail(array $arguments): int
     {
-        [$options] = self::parse($arguments, ['config'], []);
+        [$options, $values] = self::parse($arguments, ['config'], []);
+        if ($values !== []) {
+            throw new ConfigError("unexpected argument: {$values[0]}");
+        }
         $config = $this->config($options);
         if ($config->alertTo === null) {
             throw new ConfigError('set alerts "to" in config.php first');
