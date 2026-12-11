@@ -129,7 +129,7 @@ Each result is `OK`, `WARN`, `FAIL` or `UNKNOWN`. `UNKNOWN` means the check coul
 
 | Check | OK | WARN | FAIL |
 |---|---|---|---|
-| `http` | The page answers with a status below 300, after up to 5 redirects. | It answers more slowly than `slow_ms`. | No answer, a status of 300 or higher after redirects, too many redirects, a blocked address, or `expect_text` is missing. |
+| `http` | The page answers with a status below 300, after up to 5 redirects. | It answers more slowly than `slow_ms`, or a redirect ends on another host (other than with or without `www.`) or moves from `https` to `http`. | No answer, a status of 300 or higher after redirects, too many redirects, a blocked address, or `expect_text` is missing. |
 | `dns` | The host has A or AAAA records. | One of the addresses is private or reserved. | The host has no A or AAAA record. |
 | `ssl` | The certificate is trusted and matches the host. | It has fewer than `ssl_warn_days` days left. | A private or reserved address, no TLS connection, an expired certificate, or one that fails verification. |
 | `spf` | One valid record, such as one ending in `~all` or `-all`. | It uses `ptr`, ends in `?all`, or has neither `all` nor `redirect`. | No record, several records, `+all` (also in an included record), an `ip4` or `ip6` range of `/0` that lets mail pass, an invalid term or address, more than 10 DNS lookups, a loop, or an `include` or `redirect` to a domain without exactly one record. |
@@ -139,7 +139,7 @@ Each result is `OK`, `WARN`, `FAIL` or `UNKNOWN`. `UNKNOWN` means the check coul
 
 Details:
 
-- **http.** The expected text is searched in the first 1 MB of the page.
+- **http.** The expected text is searched in the first 1 MB of the page. A redirect to another host is a warning because an expired or hijacked domain often redirects to a parking page. If your site really moved, put the new URL in `config.php`.
 - **dns.** The result also lists the name servers and mail servers. They are information only: a missing MX record does not change the status.
 - **ssl.** Runs only for `https` URLs, on the host in your URL. If the name does not resolve, the result is `UNKNOWN`.
 - **spf, dkim, dmarc.** The domain is the host without `www.`, unless you set `email_domain`. DKIM is checked only for the selectors you list.

@@ -5,6 +5,7 @@
 declare(strict_types=1);
 
 use HealthCheck\Checks\LinkCheck;
+use HealthCheck\Checks\SslCheck;
 use HealthCheck\Net\CurlTransport;
 use HealthCheck\Net\Fetcher;
 use HealthCheck\Net\StreamCertSource;
@@ -73,6 +74,33 @@ test('tls: reads the expiry of a certificate and says it is not trusted', functi
     $trusted = new StreamCertSource(5, "$dir/ca.pem");
     same(null, $trusted->certificate('secure.test.example', '127.0.0.1', $port)['error']);
     ok($trusted->certificate('other.test.example', '127.0.0.1', $port)['error'] !== null, 'wrong name accepted');
+});
+
+test('tls: control characters in a certificate name do not reach the output', function (): void {
+    $dir = tempDir();
+    file_put_contents("$dir/openssl.cnf", "[req]\ndistinguished_name=dn\n[dn]\n");
+    $options = ['config' => "$dir/openssl.cnf", 'private_key_bits' => 2048, 'digest_alg' => 'sha256', 'string_mask' => 'utf8only'];
+    $key = openssl_pkey_new($options);
+    // U+009B is CSI and U+009D is OSC: a terminal may obey them. No SAN, so the name check reports the CN.
+    $subject = ['commonName' => "evil\u{9B}2J\u{9D}0;title\u{7}.example", 'organizationName' => "CA\u{9B}31m"];
+    $request = $key ? openssl_csr_new($subject, $key, $options) : false;
+    $certificate = $request ? openssl_csr_sign($request, null, $key, 30, $options) : false;
+    if (!$certificate) {
+        throw new Skipped('OpenSSL cannot create a test certificate here');
+    }
+    openssl_x509_export($certificate, $certificatePem);
+    openssl_pkey_export($key, $keyPem, null, $options);
+    file_put_contents("$dir/server.pem", $certificatePem . $keyPem);
+    file_put_contents("$dir/ca.pem", $certificatePem);
+    $port = serve([__DIR__ . '/fixtures/tls-server.php', '{port}', "$dir/server.pem"]);
+
+    $dns = new FakeResolver(['A secure.test.example' => ['127.0.0.1']]);
+    $check = new SslCheck(localGuard($dns), new StreamCertSource(5, "$dir/ca.pem"));
+    $result = $check->run(url("https://secure.test.example:$port/"));
+    same('fail', $result->status, $result->message);
+    has('evil 2J 0;title .example', $result->message);
+    $text = json_encode($result->toArray(), JSON_UNESCAPED_UNICODE);
+    ok(preg_match('/[\x00-\x1F\x7F]|\xC2[\x80-\x9F]/', (string) $result->message . $result->data['issuer']) === 0, "control character in $text");
 });
 
 test('web: the status page reads no input and leaks nothing', function (): void {

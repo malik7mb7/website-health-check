@@ -193,3 +193,18 @@ test('links: a redirect to mailto is not broken', function (): void {
     $result = links(['https://shop.example/' => [200, '<a href="/contact">c</a>'], 'https://shop.example/contact' => [302, '', 'mailto:a@shop.example']], maxPages: 1);
     same(Result::OK, $result->status, $result->message);
 });
+
+test('http: a redirect to another host or to plain HTTP is a warning', function (): void {
+    $parked = http(['https://shop.example/' => [302, '', 'https://parking.example/for-sale'], 'https://parking.example/for-sale' => [200, 'For sale']]);
+    same(Result::WARN, $parked->status, $parked->message);
+    has('another host', $parked->message);
+    $downgrade = http(['https://shop.example/' => [301, '', 'http://shop.example/'], 'http://shop.example/' => [200]]);
+    same(Result::WARN, $downgrade->status, $downgrade->message);
+    has('drops HTTPS', $downgrade->message);
+    // The same site: www, another path, or from http to https.
+    same(Result::OK, http(['https://shop.example/' => [301, '', 'https://www.shop.example/home'], 'https://www.shop.example/home' => [200]])->status);
+    $upgrade = (new HttpCheck(fetcher(new FakeTransport(['http://www.shop.example/' => [301, '', 'https://shop.example/'], 'https://shop.example/' => [200]]))))->run(url('http://www.shop.example/'));
+    same(Result::OK, $upgrade->status, $upgrade->message);
+    // The expected text is still required, and its absence is the bigger problem.
+    same(Result::FAIL, http(['https://shop.example/' => [302, '', 'https://parking.example/'], 'https://parking.example/' => [200, 'For sale']], 'Welcome')->status);
+});

@@ -152,3 +152,11 @@ test('text: cleans what comes from remote servers', function (): void {
     same('abc', Text::clean("a\u{202E}bc"));
     same('مر...', Text::clean('مرحبا', 5));
 });
+
+test('text: C1 controls and bytes that are not UTF-8 never reach a terminal', function (): void {
+    // U+009B is CSI and U+009D is OSC: some terminals obey them like ESC [ and ESC ].
+    same('a 2J b 0;title c', Text::clean("a\u{9B}2J b\u{9D}0;title\u{7}c"));
+    same('a?2J?b', Text::clean("a\x9B2J\xFFb"));
+    same('?', Text::clean("\xC2"), 'a cut sequence');
+    same('مرحبا € 😀', Text::clean('مرحبا € 😀'), 'valid UTF-8 is kept');
+});
